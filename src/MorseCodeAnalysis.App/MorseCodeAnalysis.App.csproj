@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>App.ico</ApplicationIcon>
+    <AssemblyTitle>摩斯密碼解碼器</AssemblyTitle>
+    <Product>MorseCodeAnalysis</Product>
+    <Version>1.0.0</Version>
+    <SatelliteResourceLanguages>zh-Hant</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="3.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MorseCodeAnalysis.Core\MorseCodeAnalysis.Core.csproj" />
+    <InternalsVisibleTo Include="MorseCodeAnalysis.Tests" />
+  </ItemGroup>
+
+</Project>

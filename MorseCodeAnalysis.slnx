@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MorseCodeAnalysis.App/MorseCodeAnalysis.App.csproj" />
+    <Project Path="src/MorseCodeAnalysis.Core/MorseCodeAnalysis.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MorseCodeAnalysis.Tests/MorseCodeAnalysis.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,174 @@
+<Window x:Class="MorseCodeAnalysis.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:MorseCodeAnalysis.App.Controls"
+        Title="摩斯密碼解碼器" Width="1180" Height="800" MinWidth="900" MinHeight="620"
+        WindowStartupLocation="CenterScreen" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop"
+        Background="{StaticResource PageBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Microsoft JhengHei UI, Segoe UI" FontSize="14" UseLayoutRounding="True">
+    <Window.InputBindings>
+        <KeyBinding Key="O" Modifiers="Control" Command="ApplicationCommands.Open" />
+        <KeyBinding Key="S" Modifiers="Control" Command="ApplicationCommands.Save" />
+    </Window.InputBindings>
+    <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Open" Executed="OnOpen" />
+        <CommandBinding Command="ApplicationCommands.Save" Executed="OnExport" CanExecute="OnCanExport" />
+    </Window.CommandBindings>
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="3*" MinHeight="220" />
+            <RowDefinition Height="2*" MinHeight="150" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="250" />
+        </Grid.ColumnDefinitions>
+
+        <!-- 音源 -->
+        <Border Grid.ColumnSpan="2" Style="{StaticResource Card}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" MaxWidth="340" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="OpenButton" AutomationProperties.AutomationId="OpenButton" Content="開啟錄音檔…" Command="ApplicationCommands.Open"
+                            Style="{StaticResource PrimaryButton}" ToolTip="WAV、MP3、M4A、WMA、FLAC，也可直接把檔案拖進視窗（Ctrl+O）" />
+                    <Border Grid.Column="1" Width="1" Background="{StaticResource LineBrush}" Margin="14,2" />
+                    <ComboBox Grid.Column="2" AutomationProperties.AutomationId="MicrophoneList" AutomationProperties.Name="麥克風" MinWidth="180"
+                              VerticalContentAlignment="Center" ItemsSource="{Binding Microphones}" SelectedItem="{Binding SelectedMicrophone}" />
+                    <Button Grid.Column="3" Content="重新整理" Command="{Binding RefreshMicrophonesCommand}" Margin="8,0,0,0" ToolTip="插上新的收音裝置後按這裡" />
+                    <Button Grid.Column="4" AutomationProperties.AutomationId="StartButton" Content="開始收音" Command="{Binding StartMicrophoneCommand}" Margin="8,0,0,0" />
+                    <Button Grid.Column="5" AutomationProperties.AutomationId="StopButton" Content="停止" Command="{Binding StopCommand}" Margin="8,0,0,0" />
+                    <CheckBox Grid.Column="6" Content="略過 Windows 降噪" IsChecked="{Binding UseRawAudio}" VerticalAlignment="Center" Margin="16,0,0,0"
+                              ToolTip="內建麥克風的降噪會把持續的單音當成雜音消掉，建議保持勾選。下次開始收音時生效。" />
+                </Grid>
+                <Grid Grid.Row="1" Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding SourceName}" AutomationProperties.AutomationId="SourceName" FontWeight="SemiBold" MaxWidth="360" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourceName}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Status}" AutomationProperties.AutomationId="Status" Margin="12,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasProblem}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource ProblemBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <ProgressBar x:Name="FileProgress" Grid.Column="2" Width="180" Height="8" Maximum="1" Value="{Binding Progress, Mode=OneWay}" VerticalAlignment="Center" Visibility="Collapsed" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- 圖形 -->
+        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,10,10,0" Padding="10">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,6,0,0"
+                           Text="滾輪縮放、拖曳捲動；點一下頻譜圖可指定頻率。橘線為判斷門檻，綠條為判定的點與劃。" />
+                <ScrollBar x:Name="TimeScroll" DockPanel.Dock="Bottom" Orientation="Horizontal" Scroll="OnTimeScroll" Margin="0,4,0,0" IsEnabled="False" />
+                <controls:TimelineView x:Name="Timeline" />
+            </DockPanel>
+        </Border>
+
+        <!-- 狀態與手動調整 -->
+        <Border Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Style="{StaticResource Card}" Margin="0,10,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="偵測結果" Style="{StaticResource CardTitle}" />
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="26" />
+                            <RowDefinition Height="26" />
+                            <RowDefinition Height="26" />
+                            <RowDefinition Height="26" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="音調頻率" Foreground="{StaticResource MutedBrush}" />
+                        <TextBlock Grid.Column="1" Text="{Binding FrequencyText}" AutomationProperties.AutomationId="Frequency" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                        <TextBlock Grid.Row="1" Text="發報速度" Foreground="{StaticResource MutedBrush}" ToolTip="WPM：每分鐘字數，以 PARIS 為一個字" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SpeedText}" AutomationProperties.AutomationId="Speed" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                        <TextBlock Grid.Row="2" Text="訊雜比" Foreground="{StaticResource MutedBrush}" ToolTip="訊號比雜音強多少，以 2500 Hz 頻寬為基準；低於約 -8 dB 時錯字會明顯增加" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SignalText}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                        <TextBlock Grid.Row="3" Text="已分析時間" Foreground="{StaticResource MutedBrush}" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding TimeText}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                    </Grid>
+
+                    <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,12" />
+                    <TextBlock Text="手動調整" Style="{StaticResource CardTitle}" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="解不出來或解錯時再調整，會自動重新分析。" />
+
+                    <CheckBox Content="自動偵測頻率" AutomationProperties.AutomationId="AutoFrequency" IsChecked="{Binding AutoFrequency}" Margin="0,14,0,6" />
+                    <DockPanel IsEnabled="{Binding IsManualFrequency}">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding ManualFrequency, StringFormat={}{0:F0} Hz}" Width="62" TextAlignment="Right" />
+                        <Slider Minimum="200" Maximum="1950" Value="{Binding ManualFrequency}" SmallChange="5" LargeChange="50" AutomationProperties.Name="手動頻率" />
+                    </DockPanel>
+
+                    <CheckBox Content="自動偵測速度" AutomationProperties.AutomationId="AutoSpeed" IsChecked="{Binding AutoSpeed}" Margin="0,14,0,6" />
+                    <DockPanel IsEnabled="{Binding IsManualSpeed}">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding ManualSpeed, StringFormat={}{0:F0} WPM}" Width="62" TextAlignment="Right" />
+                        <Slider Minimum="5" Maximum="60" Value="{Binding ManualSpeed}" SmallChange="1" LargeChange="5" AutomationProperties.Name="手動速度" />
+                    </DockPanel>
+
+                    <TextBlock Text="靈敏度" Margin="0,14,0,6" ToolTip="往右較不會漏掉微弱或零星的發報，往左較不會把環境聲音當成訊號" />
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Sensitivity, StringFormat={}{0:+0;-0;標準}}" Width="62" TextAlignment="Right" />
+                        <Slider AutomationProperties.AutomationId="Sensitivity" Minimum="-3" Maximum="3" Value="{Binding Sensitivity}" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="靈敏度" />
+                    </DockPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- 結果 -->
+        <Grid Grid.Row="2" Margin="0,10,10,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="2*" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock Text="文字" Style="{StaticResource CardTitle}" />
+                        <Button AutomationProperties.AutomationId="ExportButton" DockPanel.Dock="Right" Content="匯出…" Command="ApplicationCommands.Save" Margin="6,0,0,0" Padding="12,3" MinHeight="26" />
+                        <Button x:Name="CopyButton" AutomationProperties.AutomationId="CopyButton" DockPanel.Dock="Right" Content="複製" Click="OnCopy" Margin="10,0,0,0" Padding="12,3" MinHeight="26" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   Text="橘：可能有誤　灰：未確定　□：無法辨識" ToolTip="橘色：可能有誤　灰色：尚未確定，收到更多聲音後可能修正　□：無法辨識" />
+                    </DockPanel>
+                    <RichTextBox x:Name="TextOutput" AutomationProperties.AutomationId="TextOutput" AutomationProperties.Name="解碼文字" IsReadOnly="True" BorderThickness="0" Padding="0"
+                                 FontFamily="Consolas, Microsoft JhengHei UI" FontSize="20" VerticalScrollBarVisibility="Auto">
+                        <FlowDocument PagePadding="0" LineHeight="28">
+                            <Paragraph x:Name="TextParagraph" Margin="0" />
+                        </FlowDocument>
+                    </RichTextBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="1" Style="{StaticResource Card}" Margin="10,0,0,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="點劃" Style="{StaticResource CardTitle}" Margin="0,3,0,11" />
+                    <TextBox x:Name="CodeOutput" AutomationProperties.AutomationId="CodeOutput" AutomationProperties.Name="點劃" IsReadOnly="True" BorderThickness="0" TextWrapping="Wrap"
+                             FontFamily="Consolas" FontSize="15" Foreground="{StaticResource MutedBrush}" VerticalScrollBarVisibility="Auto" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
